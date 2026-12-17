@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rajasthan City Route Finder</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">R</div>
+      <div>
+        <h1>Rajasthan City Route Finder</h1>
+        <p class="subtitle">Interactive Breadth-First Search Algorithm Visualizer</p>
+      </div>
+    </div>
+    <span id="status-badge" class="status-badge">Graph ready</span>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: controls -->
+    <aside class="side-column left-col" aria-label="Controls">
+      <section class="panel" id="controls-card">
+        <h2>Controls</h2>
+
+        <div class="ctl-group">
+          <h3>Route</h3>
+          <div class="field">
+            <label for="source-select">Source City</label>
+            <div class="field-row">
+              <select id="source-select" title="Choose the city where the route starts"></select>
+              <span id="source-error" class="field-error" role="alert"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="destination-select">Destination City</label>
+            <div class="field-row">
+              <select id="destination-select" title="Choose the city where the route ends"></select>
+              <span id="destination-error" class="field-error" role="alert"></span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="run-bfs-btn" class="btn btn-primary" type="button" title="Run Breadth-First Search from the source to the destination">SEARCH</button>
+            <button id="clear-selection-btn" class="btn" type="button" title="Clear both cities and any search results">Clear Selection</button>
+            <button id="reset-btn" class="btn" type="button" title="Clear the search but keep the chosen cities">Reset Search</button>
+          </div>
+          <p id="run-message" class="run-message" role="status" hidden></p>
+          <p class="help">Tip: click a city on the map to set the source, click another for the destination, and a third click starts over. Cities can also be selected with Tab and Enter.</p>
+        </div>
+
+        <div class="ctl-group">
+          <h3>Step through the search</h3>
+          <div class="btn-row">
+            <button id="prev-step-btn" class="btn" type="button" title="Go back one step" disabled>Previous Step</button>
+            <button id="next-step-btn" class="btn" type="button" title="Go forward one step" disabled>Next Step</button>
+          </div>
+          <div class="btn-row">
+            <button id="autoplay-btn" class="btn" type="button" title="Play the steps automatically" disabled>Auto Play</button>
+            <button id="pause-btn" class="btn" type="button" title="Pause playback and keep the current step" disabled>Pause</button>
+          </div>
+          <div class="speed-control">
+            <label id="speed-label" for="speed-slider">Animation Speed: Normal (800 ms)</label>
+            <input id="speed-slider" type="range" min="1" max="3" step="1" value="2" title="How fast Auto Play moves">
+            <div class="speed-ticks" aria-hidden="true"><span>Slow</span><span>Normal</span><span>Fast</span></div>
+          </div>
+          <p class="rule-note">BFS stops as soon as the destination is discovered. All shortest paths are computed after the destination is discovered (no extra animated steps).</p>
+        </div>
+
+        <div class="ctl-group">
+          <h3>Map view</h3>
+          <div class="btn-row">
+            <button id="zoom-out-btn" class="btn" type="button" title="Zoom out">Zoom Out</button>
+            <button id="zoom-in-btn" class="btn" type="button" title="Zoom in">Zoom In</button>
+            <button id="fit-view-btn" class="btn" type="button" title="Show the whole map again">Fit / Reset View</button>
+          </div>
+          <p id="zoom-label" class="help">Zoom 100% (whole map). Zoom in, then drag the map to move it.</p>
+        </div>
+
+        <div class="ctl-group">
+          <h3>Test graphs</h3>
+          <div class="btn-row">
+            <button id="load-diamond-btn" class="btn" type="button" title="Load A-B-D, A-C-D and a longer route A-E-F-D">Load diamond test graph</button>
+            <button id="load-default-btn" class="btn" type="button" title="Go back to the Rajasthan road network">Restore default graph</button>
+          </div>
+          <p class="help">The diamond graph has two equal shortest routes from A to D, so two paths should appear.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="edit-card">
+        <details id="edit-details">
+          <summary><strong>Edit Road Network</strong></summary>
+          <p class="note graph-summary"></p>
+          <p id="edit-message" class="run-message" role="status" hidden></p>
+
+          <div class="ctl-group">
+            <h3>Add city</h3>
+            <div class="field">
+              <label for="new-city-name">City name</label>
+              <div class="field-row">
+                <input id="new-city-name" type="text" maxlength="40" autocomplete="off">
+                <span id="new-city-name-error" class="field-error" role="alert"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="new-city-lat">Latitude (-90 to 90)</label>
+              <div class="field-row">
+                <input id="new-city-lat" type="text" inputmode="decimal" autocomplete="off">
+                <span id="new-city-lat-error" class="field-error" role="alert"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="new-city-lon">Longitude (-180 to 180)</label>
+              <div class="field-row">
+                <input id="new-city-lon" type="text" inputmode="decimal" autocomplete="off">
+                <span id="new-city-lon-error" class="field-error" role="alert"></span>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button id="add-city-btn" class="btn btn-primary" type="button">Add City</button>
+            </div>
+          </div>
+
+          <div class="ctl-group">
+            <h3>Remove city</h3>
+            <div class="field">
+              <select id="remove-city-select" aria-label="City to remove"></select>
+            </div>
+            <div class="btn-row">
+              <button id="remove-city-btn" class="btn" type="button">Remove City</button>
+            </div>
+          </div>
+
+          <div class="ctl-group">
+            <h3>Add road</h3>
+            <div class="field">
+              <select id="road-from-select" aria-label="Road start city"></select>
+            </div>
+            <div class="field">
+              <select id="road-to-select" aria-label="Road end city"></select>
+            </div>
+            <div class="field"><input id="road-km" type="text" inputmode="decimal" placeholder="Distance in km (blank = estimate)" autocomplete="off"></div>
+            <div class="btn-row">
+              <button id="add-road-btn" class="btn" type="button">Add Road</button>
+            </div>
+          </div>
+
+          <div class="ctl-group">
+            <h3>Existing roads</h3>
+            <div class="field">
+              <select id="road-select" aria-label="Existing road"></select>
+            </div>
+            <div class="btn-row">
+              <button id="toggle-road-btn" class="btn" type="button">Open / Close Road</button>
+              <button id="remove-road-btn" class="btn" type="button">Remove Road</button>
+            </div>
+            <p class="help">You can also click a road on the map to select it here.</p>
+          </div>
+        </details>
+      </section>
+
+    </aside>
+
+    <!-- CENTRE: map, then algorithm details underneath -->
+    <div class="center-col">
+    <section class="panel graph-panel" aria-label="Road network map">
+      <div class="metrics" aria-live="polite">
+        <div class="metric"><span id="m-explored" class="metric-num">0</span><span class="metric-label">Nodes explored</span></div>
+        <div class="metric"><span id="m-depth" class="metric-num">&mdash;</span><span class="metric-label">Path depth</span></div>
+        <div class="metric"><span id="m-km" class="metric-num">&mdash;</span><span class="metric-label">Path distance (km)</span></div>
+      </div>
+      <p id="selection-indicator" class="selection-indicator" aria-live="polite">Source: — -> Destination: —</p>
+
+      <div id="step-info" class="step-info" aria-live="polite">
+        <p id="step-counter" class="step-counter">No search yet</p>
+        <p id="step-explanation" class="step-explanation">Choose a source and destination, then press SEARCH.</p>
+      </div>
+
+      <div class="view-opts">
+        <label><input type="checkbox" id="level-mode"> Colour cities by BFS level</label>
+        <label><input type="checkbox" id="km-mode" checked> Show road km</label>
+      </div>
+      <div id="level-legend" class="level-legend" hidden></div>
+
+      <p class="disclaimer">Illustrative network with approximate road km and a simplified Rajasthan outline. BFS minimises the number of edges, not kilometres: its path can be longer in km than a route with more edges. Dungarpur has no roads on purpose (try it for &ldquo;No path&rdquo;).</p>
+
+      <ul class="legend" aria-label="Legend">
+        <li><span class="swatch swatch-unvisited"></span>Grey = Unvisited</li>
+        <li><span class="swatch swatch-frontier"></span>Yellow = Frontier (in queue)</li>
+        <li><span class="swatch swatch-explored"></span>Blue = Explored</li>
+        <li><span class="swatch swatch-current"></span>Orange = Current</li>
+        <li><span class="swatch swatch-path"></span>Green = Final path</li>
+        <li><span class="swatch swatch-paths"></span>Green shades / dashes = equal shortest paths</li>
+        <li><span class="swatch swatch-selected-path"></span>Thick dark green = selected path</li>
+        <li><span class="swatch swatch-examined"></span>Purple = Road being examined</li>
+        <li><span class="swatch swatch-closed"></span>Red dashed = Closed road</li>
+      </ul>
+
+      <svg id="graph-svg" viewBox="0 0 900 640" role="img"
+           aria-label="Map of Rajasthan cities connected by roads"></svg>
+
+      <p id="km-line" class="km-line" hidden></p>
+
+      <div id="path-toolbar" class="path-toolbar" hidden>
+        <span id="path-toolbar-label" aria-live="polite"></span>
+        <button id="path-view-toggle" class="btn" type="button">Show selected only</button>
+      </div>
+
+
+    </section>
+
+
+
+      <div class="below-map" aria-label="Algorithm details">
+      <section class="panel" id="pseudo-card">
+        <h2>BFS Pseudocode</h2>
+        <ol id="pseudo" class="pseudo"></ol>
+        <p class="note">The highlighted line(s) are the ones the current step is executing.</p>
+      </section>
+
+      <section class="panel" id="inspector-card">
+        <h2>BFS Inspector</h2>
+        <p class="insp-empty-msg placeholder">Press SEARCH to watch the queue, visited set and parent map change here.</p>
+
+        <div class="insp-body">
+          <div class="insp-block">
+            <h3>Current Step</h3>
+            <p id="insp-step" class="insp-step"></p>
+            <p id="insp-event" class="insp-event"></p>
+            <p class="insp-line">Current node: <strong id="insp-node"></strong></p>
+          </div>
+
+          <div class="insp-block">
+            <h3>Queue <span id="insp-queue-count" class="count"></span></h3>
+            <p id="insp-queue-line" class="queue-line"></p>
+            <div id="insp-queue-chips" class="chips"></div>
+          </div>
+
+          <div class="insp-block">
+            <h3>Visited Set <span id="insp-visited-count" class="count"></span></h3>
+            <div id="insp-visited-chips" class="chips"></div>
+          </div>
+
+          <div class="insp-block">
+            <h3>Explored Set <span id="insp-explored-count" class="count"></span></h3>
+            <div id="insp-explored-chips" class="chips"></div>
+            <p class="note">Visited = discovered. Explored = discovered and all its neighbours are processed.</p>
+          </div>
+
+          <div class="insp-block">
+            <h3>Parent Map</h3>
+            <ul id="insp-parent-list" class="parent-list"></ul>
+            <p class="note">This map is used to rebuild the primary path, by walking back from the destination.</p>
+          </div>
+
+          <div class="insp-block">
+            <h3>Predecessors</h3>
+            <ul id="insp-pred-list" class="parent-list"></ul>
+            <p class="note">Every city one level closer to the source that can lead to this city on a shortest route. It is completed on the last step: all shortest paths are computed after the destination is discovered.</p>
+          </div>
+
+          <div class="insp-block">
+            <h3>BFS Levels</h3>
+            <p id="insp-levels" class="insp-levels"></p>
+            <p class="note">Level = minimum number of edges from the source in an unweighted graph.</p>
+          </div>
+
+          <div class="insp-explain">
+            <h3>Plain-English Explanation</h3>
+            <p id="insp-explanation"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="stats-card">
+        <h2>Statistics</h2>
+        <p class="note graph-summary"></p>
+        <div id="results-panel" class="results-panel"></div>
+      </section>
+
+      <section class="panel guide" id="guide-card">
+        <details>
+          <summary>How BFS works</summary>
+          <ol>
+            <li>Put the source city in the queue and mark it visited.</li>
+            <li>Take the city at the front of the queue.</li>
+            <li>Look at its open-road neighbours in A&ndash;Z order.</li>
+            <li>For each neighbour not yet visited: mark it visited, save its parent and level, and add it to the rear of the queue.</li>
+            <li>If a neighbour was already visited but sits exactly one level further out, also remember this city as one of its predecessors.</li>
+            <li>Stop when the destination is discovered, or when the queue is empty (no path).</li>
+            <li>To get the primary route, follow the parents back from the destination to the source, then reverse the list.</li>
+            <li>To get every shortest route, a silent pass completes the destination&rsquo;s predecessors, then we backtrack through all predecessors.</li>
+          </ol>
+          <p class="note">The queue is first-in, first-out, so cities are discovered level by level. The first time the destination is discovered, the route to it has the fewest edges.</p>
+        </details>
+        <details>
+          <summary>Help: colours and the queue</summary>
+          <ul class="help-list">
+            <li><span class="swatch swatch-unvisited"></span>Grey city: not discovered yet.</li>
+            <li><span class="swatch swatch-frontier"></span>Yellow city: discovered and waiting in the queue.</li>
+            <li><span class="swatch swatch-current"></span>Orange city: the city BFS is working on right now.</li>
+            <li><span class="swatch swatch-explored"></span>Blue city: finished, all its neighbours are processed.</li>
+            <li><span class="swatch swatch-path"></span>Green city and roads: the final route.</li>
+            <li><span class="swatch swatch-examined"></span>Purple road: the road being checked in this step.</li>
+            <li><span class="swatch swatch-closed"></span>Red dashed road: closed, BFS cannot use it.</li>
+            <li>S and D badges mark the source and the destination.</li>
+          </ul>
+          <p class="note">Queue: the city at the front leaves next, and newly discovered cities join at the rear. Yellow cities on the map are exactly the cities in the queue.</p>
+        </details>
+      </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
